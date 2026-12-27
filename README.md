@@ -52,5 +52,21 @@ To run the tests to verify the behavior of the test runner using the Docker imag
 
 This runs the same tests, against the same `expected_results.json` files, but through the Docker image that mirrors the production environment. This is what CI runs.
 
+## Run a program
+
+A caller that runs one program several times builds it once, so building and running are two scripts.
+
+`./bin/build-program.sh <program-dir>` builds the V code in that folder, along with the modules in the folder that it imports, and leaves the program in the folder as `.build/program`.
+Its error output and exit code are the compiler's, so a program that doesn't compile gives an exit code other than 0.
+If the folder has `preprocess/preprocess.v`, the script compiles it, runs it over a copy of the code in `.build/src`, and builds the program again from the copy.
+A library uses that to add the line number to each call, because V gives a function no way to learn the line it was called from.
+
+`./bin/run-program.sh <program-dir>` runs that program once.
+The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named pipes before it starts the script.
+The program inherits them, and its library uses them to send each call to the caller and read the reply.
+The program's output, error output and exit code are its own.
+
+`./bin/run-tests-in-docker.sh` also runs `bin/run-program-tests.sh`, which builds and runs the programs in `program-tests/` with a stand-in for the caller.
+
 [golden]: https://ro-che.info/articles/2017-12-04-golden-tests
 [exercism]: https://exercism.io
