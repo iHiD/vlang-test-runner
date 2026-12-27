@@ -1,3 +1,4 @@
+@launched	tests.results_per_test	programs.stdout
 program_started	0
 move	4
 turn_left	5
