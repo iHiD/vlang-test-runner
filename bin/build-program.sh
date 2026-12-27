@@ -18,6 +18,10 @@ if [ -z "$1" ]; then
     exit 1
 fi
 
+if [ -n "${INTEROP_CALLS:-}" ]; then
+    printf '@launched\ttests.results_per_test\tprograms.stdout\n' > "${INTEROP_CALLS}"
+fi
+
 program_dir=$(realpath "${1%/}") || exit 1
 build_dir="${program_dir}/.build"
 source_dir="${build_dir}/src"
