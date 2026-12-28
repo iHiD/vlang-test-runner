@@ -1,0 +1,29 @@
+--- a/panicing.c.v
++++ b/panicing.c.v
+@@ -1,11 +1,16 @@
+ module builtin
+ 
++fn C.worlds_panic(text &u8, len int, line int, file &u8, file_len int)
++
+ // panic_debug private function that V uses for panics, -cg/-g is passed
+ // recent versions of tcc print nicer backtraces automatically
+ // Note: the duplication here is because tcc_backtrace should be called directly
+ // inside the panic functions.
+ @[noreturn]
+ fn panic_debug(line_no int, file string, mod string, fn_name string, s string) {
++	$if worlds_trace ? {
++		C.worlds_panic(s.str, s.len, line_no, file.str, file.len)
++	}
+ 	// Note: the order here is important for a stabler test output
+ 	// module is less likely to change than function, etc...
+ 	// During edits, the line number will change most frequently,
+@@ -87,6 +92,9 @@
+ // It also shows a backtrace on most platforms.
+ @[noreturn]
+ pub fn panic(s string) {
++	$if worlds_trace ? {
++		C.worlds_panic(s.str, s.len, 0, c'', 0)
++	}
+ 	// Note: be careful to not use string interpolation here:
+ 	$if freestanding {
+ 		bare_panic(s)
