@@ -1,4 +1,4 @@
-@launched	tests.results_per_test	programs.stdout	programs.executed_lines
+@launched	tests.results_per_test	programs.stdout	programs.executed_lines	programs.stdout_per_line
 program_started	0
 @line_started	22
 turn_left	22
@@ -34,3 +34,4 @@ move	15
 @line_started	28
 @variable_changed	28	opt	none
 @line_started	29
+@stdout_written	29	2 1 a\tmaze ['one', 'two'] Option(none)\n

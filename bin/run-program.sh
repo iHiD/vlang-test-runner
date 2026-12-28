@@ -29,6 +29,10 @@ features="tests.results_per_test\tprograms.stdout"
 if [ -f "${program_dir}/.build/traced" ]; then
     features="${features}\tprograms.executed_lines"
 fi
+# The tracer also sends each print with its line.
+if [ -f "${program_dir}/.build/traced" ]; then
+    features="${features}\tprograms.stdout_per_line"
+fi
 
 # The program inherits this open end of the calls pipe, so a caller that reads
 # the pipe until it closes also reads the program's calls.

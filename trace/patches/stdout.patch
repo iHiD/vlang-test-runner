@@ -1,0 +1,31 @@
+--- a/printing.c.v
++++ b/printing.c.v
+@@ -120,9 +120,16 @@
+ 	}
+ }
+ 
++fn C.worlds_stdout(text &u8, len int, newline bool) bool
++
+ // print prints a message to stdout.
+ @[manualfree]
+ pub fn print(s string) {
++	$if worlds_trace ? {
++		if C.worlds_stdout(s.str, s.len, false) {
++			return
++		}
++	}
+ 	$if builtin_print_use_fprintf ? {
+ 		C.fprintf(C.stdout, c'%.*s', s.len, s.str)
+ 		return
+@@ -142,6 +149,11 @@
+ // println prints a message with a line end, to stdout.
+ @[if !noprintln ?; manualfree]
+ pub fn println(s string) {
++	$if worlds_trace ? {
++		if C.worlds_stdout(s.str, s.len, true) {
++			return
++		}
++	}
+ 	$if builtin_print_use_fprintf ? {
+ 		C.fprintf(C.stdout, c'%.*s\n', s.len, s.str)
+ 		return

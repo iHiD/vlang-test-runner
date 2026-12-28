@@ -28,6 +28,7 @@ FROM base
 # clang+llvm-dev (~880 MB):
 #   libc6-dev  - headers/crt files tcc needs to produce executables
 #   libatomic1 - V's runtime links -latomic (tcc can't find it otherwise)
+#   patch      - applies trace/patches to the line tracer's copy of V's builtin module
 # V 0.4.x invoked the default `cc` for its own internal tools, so tcc is made the
 # default cc. From 0.5 V ships its own TinyCC in the release archive
 # (thirdparty/tcc/tcc.exe, an ELF binary despite the name) and prefers it - see
@@ -35,7 +36,7 @@ FROM base
 # deliberately: it is the fallback V reaches for via `first_available_ccompiler`
 # if the bundled one ever fails, so it is not dead weight.
 RUN apt-get update && \
-    apt-get install --yes --no-install-recommends tcc libc6-dev libatomic1 jq sed && \
+    apt-get install --yes --no-install-recommends tcc libc6-dev libatomic1 jq sed patch && \
     ln -sf /usr/bin/tcc /usr/local/bin/cc && \
     ln -sf libatomic.so.1 "$(dirname "$(find / -name libatomic.so.1 -print -quit)")/libatomic.so" && \
     apt-get clean && \
