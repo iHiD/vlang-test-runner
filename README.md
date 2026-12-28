@@ -66,8 +66,8 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named 
 The program inherits them, and its library uses them to send each call to the caller and read the reply.
 The program's output, error output and exit code are its own.
 
-`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `programs.stdout` and `programs.executed_lines`, separated by tabs.
-`bin/run-program.sh` leaves `programs.executed_lines` out if the program was built without the line tracer.
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `programs.stdout`, `programs.executed_lines` and `programs.stdout_per_line`, separated by tabs.
+`bin/run-program.sh` leaves `programs.executed_lines` and `programs.stdout_per_line` out if the program was built without the line tracer.
 
 `./bin/run-tests-in-docker.sh` also runs `bin/run-program-tests.sh`, which builds and runs the programs in `program-tests/` with a stand-in for the caller.
 
@@ -86,6 +86,12 @@ After 10,000 lines it sends `@lines_stopped`, and the program carries on untrace
 If the copy doesn't compile, the build tries once more with nothing added on the lines of the errors.
 If that fails too, the program runs untraced.
 The Dockerfile builds the rewriter as `trace/bin/rewrite`, and outside the image the build compiles it the first time.
+
+Each `print` and `println` goes to the calls pipe as `@stdout_written`, in place of stdout, with the line of `main.v` that is running.
+After a call returns, that is the caller's line again, so the print in `println(greet())` gets its own line.
+Prints after the line limit have no line.
+For this, the traced build compiles against a copy of V's `builtin` module in `.build/modules`, changed by `trace/patches/stdout.patch`.
+Writes that bypass those two functions, such as `C.printf`, reach stdout with no line.
 
 When V's C compiler fails, V sends a bug report with the nearby code to bugs.vlang.io.
 The Dockerfile, `bin/run.sh` and `bin/build-program.sh` set `V_C_ERROR_BUG_REPORT_DISABLED=1`, so the student's code stays on the machine.
