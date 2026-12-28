@@ -29,6 +29,8 @@ features="tests.results_per_test\tprograms.stdout"
 if [ -f "${program_dir}/.build/traced" ]; then
     features="${features}\tprograms.executed_lines"
 fi
+# The build sends compile errors, and the tracer sends runtime errors.
+features="${features}\tprograms.structured_errors"
 
 # The program inherits this open end of the calls pipe, so a caller that reads
 # the pipe until it closes also reads the program's calls.

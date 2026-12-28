@@ -1,0 +1,13 @@
+@launched	tests.results_per_test	programs.stdout	programs.executed_lines	programs.structured_errors
+program_started	0
+@line_started	8
+move	8
+@line_started	9
+@variable_changed	9	items	[1, 2, 3]
+@line_started	10
+@line_started	4
+@variable_changed	4	items	[1, 2, 3]
+@variable_changed	4	i	5
+@error_raised	runtime	4		array.get: index out of range (i,a.len):5, 3
+@error_frame_added	4	main.v	pick
+@error_frame_added	10	main.v	main
