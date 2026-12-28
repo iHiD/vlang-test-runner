@@ -10,3 +10,4 @@ bin/run-tests.sh
 bin/run-program-tests.sh
 tests/
 program-tests/
+trace/bin/
