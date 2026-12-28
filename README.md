@@ -66,7 +66,7 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named 
 The program inherits them, and its library uses them to send each call to the caller and read the reply.
 The program's output, error output and exit code are its own.
 
-`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `programs.stdout` and `programs.executed_lines`, separated by tabs.
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `programs.stdout`, `programs.executed_lines` and `programs.structured_errors`, separated by tabs.
 `bin/run-program.sh` leaves `programs.executed_lines` out if the program was built without the line tracer.
 
 `./bin/run-tests-in-docker.sh` also runs `bin/run-program-tests.sh`, which builds and runs the programs in `program-tests/` with a stand-in for the caller.
@@ -86,6 +86,15 @@ After 10,000 lines it sends `@lines_stopped`, and the program carries on untrace
 If the copy doesn't compile, the build tries once more with nothing added on the lines of the errors.
 If that fails too, the program runs untraced.
 The Dockerfile builds the rewriter as `trace/bin/rewrite`, and outside the image the build compiles it the first time.
+
+If the build fails, `tools/compile-errors.v` reads V's output, and the build sends one `@error_raised` for each error, with the line, `file`, `start_column`, `end_line` and `end_column` from V's `~~~` underline, and `raw`.
+If `v -check-syntax` also fails, the kind is `syntax` and only the first error is sent, because the parser's later errors follow from it.
+Otherwise each error is of the kind `compile`, and an error with no line in V's output, such as one from the C compiler, holds the whole output.
+
+In the traced build, a panic or a segmentation fault sends `@error_raised` of the kind `runtime`, with the line that is running and V's message, then one `@error_frame_added` for each call of a function in `main.v`, innermost first.
+V's errors have no type.
+For this, the traced build compiles against a copy of V's `builtin` module in `.build/modules`, changed by `trace/patches/errors.patch`, so `panic` calls the tracer first.
+The tracer handles segmentation faults itself, because V doesn't install its own handler when it compiles with TinyCC.
 
 When V's C compiler fails, V sends a bug report with the nearby code to bugs.vlang.io.
 The Dockerfile, `bin/run.sh` and `bin/build-program.sh` set `V_C_ERROR_BUG_REPORT_DISABLED=1`, so the student's code stays on the machine.
