@@ -21,15 +21,21 @@ if [ -z "$1" ]; then
     exit 1
 fi
 
+program_dir=$(realpath "${1%/}") || exit 1
+program="${program_dir}/.build/program"
+
+# A program built with the line tracer reports its lines.
+features="tests.results_per_test\tprograms.stdout"
+if [ -f "${program_dir}/.build/traced" ]; then
+    features="${features}\tprograms.executed_lines"
+fi
+
 # The program inherits this open end of the calls pipe, so a caller that reads
 # the pipe until it closes also reads the program's calls.
 if [ -n "${INTEROP_CALLS:-}" ]; then
     exec 9> "${INTEROP_CALLS}"
-    printf '@launched\ttests.results_per_test\tprograms.stdout\n' >&9
+    printf "@launched\t${features}\n" >&9
 fi
-
-program_dir=$(realpath "${1%/}") || exit 1
-program="${program_dir}/.build/program"
 
 if [ ! -x "${program}" ]; then
     echo "The program has not been built. Run bin/build-program.sh first." >&2

@@ -9,6 +9,7 @@
 # Output:
 # The compiler's errors and warnings on the error output, and its exit code.
 # The built program is left in the folder, as .build/program.
+# If the program was built with the line tracer, .build/traced exists too.
 
 # Example:
 # ./bin/build-program.sh path/to/program/folder/
@@ -18,10 +19,15 @@ if [ -z "$1" ]; then
     exit 1
 fi
 
+# V sends a bug report holding nearby code to bugs.vlang.io when the C compiler fails on its output.
+# This keeps the student's code on this machine.
+export V_C_ERROR_BUG_REPORT_DISABLED=1
+
 if [ -n "${INTEROP_CALLS:-}" ]; then
-    printf '@launched\ttests.results_per_test\tprograms.stdout\n' > "${INTEROP_CALLS}"
+    printf '@launched\ttests.results_per_test\tprograms.stdout\tprograms.executed_lines\n' > "${INTEROP_CALLS}"
 fi
 
+runner_dir=$(dirname "$(dirname "$(realpath "$0")")")
 program_dir=$(realpath "${1%/}") || exit 1
 build_dir="${program_dir}/.build"
 source_dir="${build_dir}/src"
@@ -47,17 +53,61 @@ if [ ${exit_code} -ne 0 ]; then
     exit ${exit_code}
 fi
 
+# Builds a copy of main.v that reports each line it runs and the variables each
+# line changes. trace/rewrite.v writes the copy, keeping every line in place, and
+# the build puts trace/modules first on V's module path, so its v.debug module
+# receives the reports. If the copy fails to compile, the build tries once more
+# with nothing inserted on the lines of the errors. If that fails too, the
+# program runs untraced.
+build_traced() {
+    rewrite="${runner_dir}/trace/bin/rewrite"
+    if [ ! -x "${rewrite}" ] || [ "${runner_dir}/trace/rewrite.v" -nt "${rewrite}" ]; then
+        v -o "${rewrite}" "${runner_dir}/trace/rewrite.v" > /dev/null 2>&1 || return 1
+    fi
+    cp main.v "${build_dir}/untraced.v" || return 1
+    skip=""
+    for attempt in 1 2; do
+        # shellcheck disable=SC2086
+        "${rewrite}" "${build_dir}/untraced.v" ${skip} > main.v 2> /dev/null || break
+        traced_output=$(v -g -w -d worlds_trace -path "${runner_dir}/trace/modules|@vlib|@vmodules" \
+            -o "${build_dir}/traced-program" . 2>&1)
+        if [ $? -eq 0 ]; then
+            mv "${build_dir}/traced-program" "${build_dir}/program" && touch "${build_dir}/traced"
+            return
+        fi
+        skip=$(printf '%s\n' "${traced_output}" | sed -n 's/^main\.v:\([0-9]*\):[0-9]*: error:.*/\1/p' | sort -u)
+        if [ -z "${skip}" ]; then
+            break
+        fi
+    done
+    cp "${build_dir}/untraced.v" main.v
+    return 1
+}
+
+# The traced build and a world's preprocessor work on a copy of the code.
+# The first build was of the code as it was written, so its errors and warnings are the ones that were printed.
+cp -r "${program_dir}"/* "${source_dir}/" || exit 1
+cd "${source_dir}" || exit 1
+
 # V gives a function no way to learn the line it was called from.
 # A library that needs the line can put preprocess/preprocess.v in the folder.
-# It gets the path of a copy of the code and changes the copy, and the program
-# is built again from the copy. The first build was of the code as it was
-# written, so its errors and warnings are the ones that were printed.
+# It gets the path of the copy and changes it, so maze.move() on line 7 becomes maze.move_at(7).
 if [ -f "${program_dir}/preprocess/preprocess.v" ]; then
-    cp -r "${program_dir}"/* "${source_dir}/" || exit 1
-    cd "${source_dir}" || exit 1
     output=$(v -w -o "${build_dir}/preprocess" "${program_dir}/preprocess/preprocess.v" 2>&1 &&
-        "${build_dir}/preprocess" "${source_dir}" 2>&1 &&
-        v -g -w -o "${build_dir}/program" . 2>&1)
+        "${build_dir}/preprocess" "${source_dir}" 2>&1)
+    exit_code=$?
+    if [ ${exit_code} -ne 0 ]; then
+        print_output
+        exit ${exit_code}
+    fi
+fi
+
+if build_traced; then
+    exit 0
+fi
+
+if [ -f "${program_dir}/preprocess/preprocess.v" ]; then
+    output=$(v -g -w -o "${build_dir}/program" . 2>&1)
     exit_code=$?
     if [ ${exit_code} -ne 0 ]; then
         print_output

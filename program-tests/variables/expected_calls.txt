@@ -1,0 +1,36 @@
+@launched	tests.results_per_test	programs.stdout	programs.executed_lines
+program_started	0
+@line_started	22
+turn_left	22
+@line_started	22
+move	22
+@line_started	23
+@line_started	13
+@variable_changed	13	steps	2
+@variable_changed	13	walked	0
+@line_started	14
+@line_started	15
+move	15
+@line_started	16
+@variable_changed	16	walked	1
+@line_started	14
+@line_started	15
+move	15
+@line_started	16
+@variable_changed	16	walked	2
+@line_started	18
+@variable_changed	23	walked	2
+@line_started	24
+@variable_changed	24	c	Counter{ n: 0 }
+@line_started	25
+@line_started	9
+@variable_changed	9	c	Counter{ n: 0 }
+@variable_changed	9	c	Counter{ n: 1 }
+@variable_changed	25	c	Counter{ n: 1 }
+@line_started	26
+@variable_changed	26	name	'a\tmaze'
+@line_started	27
+@variable_changed	27	words	['one', 'two']
+@line_started	28
+@variable_changed	28	opt	none
+@line_started	29

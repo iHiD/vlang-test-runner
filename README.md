@@ -66,9 +66,29 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named 
 The program inherits them, and its library uses them to send each call to the caller and read the reply.
 The program's output, error output and exit code are its own.
 
-`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test` and `programs.stdout`, separated by tabs.
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `programs.stdout` and `programs.executed_lines`, separated by tabs.
+`bin/run-program.sh` leaves `programs.executed_lines` out if the program was built without the line tracer.
 
 `./bin/run-tests-in-docker.sh` also runs `bin/run-program-tests.sh`, which builds and runs the programs in `program-tests/` with a stand-in for the caller.
+
+### The line tracer
+
+`bin/build-program.sh` builds the code as it was written first, so its errors and warnings describe the student's code.
+It then builds a traced copy of `main.v` in `.build/src`, and leaves that one as `.build/program`.
+`trace/rewrite.v` writes the copy with V's own parser.
+It puts `$dbg` in front of each statement in a function, on the same line, so no line moves.
+V compiles each `$dbg` into a call to its `v.debug` module, with the line and the value of every variable in scope as text.
+The build puts `trace/modules` first on V's module path, so the runner's own `v.debug` module gets those calls in place of V's debugger.
+It sends `@line_started` for each statement, and `@variable_changed` for each variable that changed since the last statement in the same function.
+A function's parameters are sent on its first line, and a loop's line is sent each time the loop goes round, with the loop's variables.
+After 10,000 lines it sends `@lines_stopped`, and the program carries on untraced.
+
+If the copy doesn't compile, the build tries once more with nothing added on the lines of the errors.
+If that fails too, the program runs untraced.
+The Dockerfile builds the rewriter as `trace/bin/rewrite`, and outside the image the build compiles it the first time.
+
+When V's C compiler fails, V sends a bug report with the nearby code to bugs.vlang.io.
+The Dockerfile, `bin/run.sh` and `bin/build-program.sh` set `V_C_ERROR_BUG_REPORT_DISABLED=1`, so the student's code stays on the machine.
 
 [golden]: https://ro-che.info/articles/2017-12-04-golden-tests
 [exercism]: https://exercism.io
