@@ -88,16 +88,16 @@ echo "maze: comparing the calls to expected_calls.txt"
 run_program 'ok\ttrue'
 diff "${work_dir}/received" program-tests/maze/expected_calls.txt || exit_code=1
 check "maze: exit code" "${program_exit_code}" 0
-check "maze: output" "$(cat "${work_dir}/output")" "Finished"
+check "maze: output" "$(cat "${work_dir}/output")" ""
 
 echo "maze: a failed call stops the program"
 run_program 'error\tYou walked into a wall'
-check "maze, failed call: calls" "$(tr '\n\t' ', ' < "${work_dir}/received")" "@launched tests.results_per_test programs.stdout programs.executed_lines programs.structured_errors,program_started 0,@line_started 4,move 4,"
+check "maze, failed call: calls" "$(tr '\n\t' ', ' < "${work_dir}/received")" "@launched tests.results_per_test programs.stdout programs.executed_lines programs.stdout_per_line programs.structured_errors,program_started 0,@line_started 4,move 4,"
 check "maze, failed call: exit code" "${program_exit_code}" 1
 
 echo "maze: a done reply ends the program"
 run_program 'done'
-check "maze, done: calls" "$(tr '\n\t' ', ' < "${work_dir}/received")" "@launched tests.results_per_test programs.stdout programs.executed_lines programs.structured_errors,program_started 0,@line_started 4,move 4,"
+check "maze, done: calls" "$(tr '\n\t' ', ' < "${work_dir}/received")" "@launched tests.results_per_test programs.stdout programs.executed_lines programs.stdout_per_line programs.structured_errors,program_started 0,@line_started 4,move 4,"
 check "maze, done: exit code" "${program_exit_code}" 0
 
 echo "variables: each line and the variables it changes"
@@ -107,7 +107,7 @@ check "variables: build output" "$(cat "${work_dir}/build-output")" ""
 run_program 'ok\ttrue'
 diff "${work_dir}/received" program-tests/variables/expected_calls.txt || exit_code=1
 check "variables: exit code" "${program_exit_code}" 0
-check "variables: output" "$(cat "${work_dir}/output")" "2 1 a	maze ['one', 'two'] Option(none)"
+check "variables: output" "$(cat "${work_dir}/output")" ""
 
 echo "many-lines: the program stops reporting lines after 10,000 and carries on"
 build_program program-tests/many-lines
@@ -115,8 +115,15 @@ check "many-lines: build exit code" "${build_exit_code}" 0
 run_program 'ok\ttrue'
 check "many-lines: lines" "$(grep -c '^@line_started' "${work_dir}/received")" 10000
 check "many-lines: stopped" "$(grep '^@lines_stopped' "${work_dir}/received" | tr '\t' ' ')" "@lines_stopped 6"
-check "many-lines: last call" "$(tail -n 1 "${work_dir}/received" | tr '\t' ' ')" "move 8"
-check "many-lines: output" "$(cat "${work_dir}/output")" "299995"
+check "many-lines: last call" "$(tail -n 2 "${work_dir}/received" | head -n 1 | tr '\t' ' ')" "move 8"
+check "many-lines: print with no line" "$(tail -n 1 "${work_dir}/received")" "$(printf '@stdout_written\t\t299995\\n')"
+
+echo "prints: each print goes to the pipe with its line"
+build_program program-tests/prints
+check "prints: build exit code" "${build_exit_code}" 0
+run_program 'ok\ttrue'
+diff "${work_dir}/received" program-tests/prints/expected_calls.txt || exit_code=1
+check "prints: output" "$(cat "${work_dir}/output")" ""
 
 echo "panics: a runtime error goes to the pipe with its line and its stack"
 build_program program-tests/panics
