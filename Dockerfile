@@ -45,6 +45,9 @@ RUN apt-get update && \
 COPY --from=install /opt/vlang /opt/vlang
 # Add vlang to path
 ENV PATH="/opt/vlang:${PATH}"
+# V sends a bug report holding nearby code to bugs.vlang.io when the C compiler
+# fails on its output. This keeps students' code in the container.
+ENV V_C_ERROR_BUG_REPORT_DISABLED=1
 # Test it
 RUN v -version
 

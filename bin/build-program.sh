@@ -18,6 +18,10 @@ if [ -z "$1" ]; then
     exit 1
 fi
 
+# V sends a bug report holding nearby code to bugs.vlang.io when the C compiler fails on its output.
+# This keeps the student's code on this machine.
+export V_C_ERROR_BUG_REPORT_DISABLED=1
+
 if [ -n "${INTEROP_CALLS:-}" ]; then
     printf '@launched\ttests.results_per_test\tprograms.stdout\n' > "${INTEROP_CALLS}"
 fi
