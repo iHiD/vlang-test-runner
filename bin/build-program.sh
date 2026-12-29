@@ -24,7 +24,7 @@ fi
 export V_C_ERROR_BUG_REPORT_DISABLED=1
 
 if [ -n "${INTEROP_CALLS:-}" ]; then
-    printf '@launched\ttests.results_per_test\tprograms.stdout\tprograms.executed_lines\n' > "${INTEROP_CALLS}"
+    printf '@launched\ttests.results_per_test\tprograms.stdout\tprograms.executed_lines\tprograms.structured_errors\n' > "${INTEROP_CALLS}"
 fi
 
 runner_dir=$(dirname "$(dirname "$(realpath "$0")")")
@@ -41,6 +41,24 @@ print_output() {
     fi
 }
 
+# Sends each error in the compiler's output to the calls pipe as @error_raised.
+# tools/compile-errors reads the output. If V's parser fails on the code, the errors are syntax errors.
+send_errors() {
+    if [ -z "${INTEROP_CALLS:-}" ]; then
+        return
+    fi
+    tool="${runner_dir}/tools/bin/compile-errors"
+    if [ ! -x "${tool}" ] || [ "${runner_dir}/tools/compile-errors.v" -nt "${tool}" ]; then
+        v -o "${tool}" "${runner_dir}/tools/compile-errors.v" > /dev/null 2>&1 || return
+    fi
+    kind=compile
+    if ! v -check-syntax . > /dev/null 2>&1; then
+        kind=syntax
+    fi
+    printf '%s\n' "${output}" | sed -e "s#${program_dir}/##g" -e 's/\x1b\[[0-9;]*m//g' |
+        "${tool}" "${kind}" >> "${INTEROP_CALLS}"
+}
+
 cd "${program_dir}" || exit 1
 rm -rf "${build_dir}"
 mkdir -p "${source_dir}" || exit 1
@@ -50,6 +68,7 @@ output=$(v -g -o "${build_dir}/program" . 2>&1)
 exit_code=$?
 print_output
 if [ ${exit_code} -ne 0 ]; then
+    send_errors
     exit ${exit_code}
 fi
 
@@ -65,11 +84,21 @@ build_traced() {
         v -o "${rewrite}" "${runner_dir}/trace/rewrite.v" > /dev/null 2>&1 || return 1
     fi
     cp main.v "${build_dir}/untraced.v" || return 1
+    # Each patch in trace/patches changes a copy of V's builtin module, which goes first on the path.
+    modules="${runner_dir}/trace/modules"
+    if ls "${runner_dir}"/trace/patches/*.patch > /dev/null 2>&1; then
+        vlib="$(dirname "$(realpath "$(command -v v)")")/vlib"
+        mkdir -p "${build_dir}/modules" && cp -R "${vlib}/builtin" "${build_dir}/modules/" || return 1
+        for patch_file in "${runner_dir}"/trace/patches/*.patch; do
+            patch -s -p1 -d "${build_dir}/modules/builtin" < "${patch_file}" || return 1
+        done
+        modules="${build_dir}/modules|${modules}"
+    fi
     skip=""
     for attempt in 1 2; do
         # shellcheck disable=SC2086
         "${rewrite}" "${build_dir}/untraced.v" ${skip} > main.v 2> /dev/null || break
-        traced_output=$(v -g -w -d worlds_trace -path "${runner_dir}/trace/modules|@vlib|@vmodules" \
+        traced_output=$(v -g -w -d worlds_trace -path "${modules}|@vlib|@vmodules" \
             -o "${build_dir}/traced-program" . 2>&1)
         if [ $? -eq 0 ]; then
             mv "${build_dir}/traced-program" "${build_dir}/program" && touch "${build_dir}/traced"

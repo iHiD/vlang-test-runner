@@ -11,3 +11,4 @@ bin/run-program-tests.sh
 tests/
 program-tests/
 trace/bin/
+tools/bin/
